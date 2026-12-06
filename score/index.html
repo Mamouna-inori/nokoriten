@@ -1,0 +1,1624 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>考査 期待平均点シミュレーター | MAMOUNA</title>
+  <meta name="description" content="返却済みの考査素点から、単位数加重の期待平均点と単純得点率を自動計算します。">
+  <meta property="og:title" content="考査 期待平均点シミュレーター | MAMOUNA">
+  <meta property="og:description" content="返却済みの考査素点から、単位数加重の期待平均点と単純得点率を自動計算します。">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/png" href="/icon.png">
+  <link rel="apple-touch-icon" href="/icon.png">
+  <link rel="stylesheet" href="/css/simple.css?v=20260920c">
+  <style>
+    /* このページ固有のスタイル。サイト共通CSSの色・書体・角丸を継承 */
+    :root {
+      --exam-blue: var(--color-brand-blue, #24476f);
+      --exam-accent: var(--color-brand-accent, #2b6cb0);
+      --exam-main: var(--color-text-main, #1e293b);
+      --exam-sub: var(--color-text-sub, #475569);
+      --exam-muted: var(--color-text-muted, #94a3b8);
+      --exam-border: var(--color-border, #dbe3ec);
+      --exam-border-light: var(--color-border-light, #e8edf3);
+      --exam-surface: var(--color-surface, #ffffff);
+      --exam-radius: var(--radius, 8px);
+    }
+
+    body {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .exam-main {
+      padding: 38px 24px 64px;
+    }
+
+    .exam-content {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    .exam-breadcrumb {
+      margin: 0 0 18px;
+      color: var(--exam-muted);
+      font-family: var(--font-en, Arial, sans-serif);
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+    }
+
+    .exam-breadcrumb a {
+      color: var(--exam-accent);
+      text-decoration: none;
+    }
+
+    .exam-heading {
+      margin-bottom: 28px;
+      text-align: center;
+    }
+
+    .exam-heading .section-title-en {
+      margin-bottom: 3px;
+      font-size: 1.8rem;
+    }
+
+    .exam-lead {
+      margin-top: 14px;
+      color: var(--exam-sub);
+      font-size: 0.92rem;
+      line-height: 1.8;
+    }
+
+    .exam-page-actions {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin-top: 18px;
+    }
+
+    .exam-action-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 40px;
+      padding: 8px 14px;
+      border: 1px solid var(--exam-border);
+      border-radius: 4px;
+      background: var(--exam-surface);
+      color: var(--exam-sub);
+      font-family: var(--font-jp, sans-serif);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+    }
+
+    .exam-action-button:hover {
+      border-color: var(--exam-accent);
+      color: var(--exam-blue);
+      background: #f8fafc;
+    }
+
+    .exam-action-button:active {
+      transform: translateY(1px);
+    }
+
+    .exam-action-button svg {
+      width: 15px;
+      height: 15px;
+      flex: 0 0 auto;
+    }
+
+    .exam-action-button.is-editing {
+      border-color: #d9a441;
+      background: #fff8e8;
+      color: #8a5a08;
+    }
+
+    .exam-action-button-danger {
+      border-color: #e8c8c8;
+      background: #fffafa;
+      color: #a33d3d;
+    }
+
+    .exam-action-button-danger:hover {
+      border-color: #d98d8d;
+      background: #fff3f3;
+      color: #922f2f;
+    }
+
+    .exam-dashboard {
+      position: sticky;
+      top: 12px;
+      z-index: 20;
+      margin-bottom: 24px;
+      padding: 15px;
+      border: 1px solid var(--exam-border);
+      border-radius: var(--exam-radius);
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: 0 4px 20px rgba(27, 54, 93, 0.055);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+    }
+
+    .exam-metric-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .exam-metric-card {
+      min-width: 0;
+      padding: 15px 17px;
+      border: 1px solid var(--exam-border);
+      border-radius: calc(var(--exam-radius) - 2px);
+      background: #f8fafc;
+      color: var(--exam-main);
+    }
+
+    .exam-metric-card-primary {
+      border-color: var(--exam-blue);
+      background: var(--exam-blue);
+      color: #ffffff;
+    }
+
+    .exam-metric-card-secondary {
+      border-color: var(--exam-border);
+      background: #f5f7fa;
+      color: var(--exam-main);
+    }
+
+    .exam-metric-topline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .exam-metric-label {
+      color: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .exam-metric-card-primary .exam-metric-label {
+      color: rgba(255,255,255,0.86);
+    }
+
+    .exam-metric-tag {
+      flex: 0 0 auto;
+      padding: 3px 7px;
+      border: 1px solid rgba(100,116,139,0.2);
+      border-radius: 3px;
+      background: rgba(255,255,255,0.7);
+      color: var(--exam-sub);
+      font-size: 0.65rem;
+      font-weight: 700;
+    }
+
+    .exam-metric-card-primary .exam-metric-tag {
+      border-color: rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.13);
+      color: #ffffff;
+    }
+
+    .exam-metric-value-row {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+      margin-top: 4px;
+      font-family: var(--font-en, Arial, sans-serif);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .exam-metric-value {
+      font-size: clamp(1.8rem, 4vw, 2.35rem);
+      font-weight: 700;
+      letter-spacing: -0.035em;
+      line-height: 1.2;
+    }
+
+    .exam-metric-unit {
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .exam-metric-detail {
+      overflow: hidden;
+      margin-top: 5px;
+      color: #64748b;
+      font-size: 0.7rem;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .exam-metric-card-primary .exam-metric-detail {
+      color: rgba(255,255,255,0.75);
+    }
+
+    .exam-progress-area {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 13px;
+    }
+
+    .exam-progress-track {
+      overflow: hidden;
+      flex: 1 1 auto;
+      height: 7px;
+      border-radius: 99px;
+      background: #e8edf3;
+    }
+
+    .exam-progress-fill {
+      width: 0;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--exam-accent);
+      transition: width 0.3s ease;
+    }
+
+    .exam-progress-text {
+      flex: 0 0 auto;
+      color: var(--exam-sub);
+      font-size: 0.72rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .exam-edit-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding: 13px 16px;
+      border: 1px solid #ead6a8;
+      border-radius: var(--exam-radius);
+      background: #fff9eb;
+      color: #805b1a;
+      font-size: 0.82rem;
+      line-height: 1.6;
+    }
+
+    .exam-edit-banner-copy {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .exam-edit-banner-icon {
+      flex: 0 0 auto;
+      font-size: 1rem;
+    }
+
+    .exam-done-button {
+      flex: 0 0 auto;
+      min-height: 32px;
+      padding: 5px 12px;
+      border: 1px solid #a97621;
+      border-radius: 4px;
+      background: #a97621;
+      color: #ffffff;
+      font-family: var(--font-jp, sans-serif);
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .exam-done-button:hover {
+      background: #8d601b;
+    }
+
+    .exam-section-heading {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      margin: 0 0 14px;
+      padding-bottom: 11px;
+      border-bottom: 1px solid var(--exam-border-light);
+    }
+
+    .exam-section-heading h2 {
+      color: var(--exam-blue);
+      font-size: 1.08rem;
+      font-weight: 700;
+      line-height: 1.5;
+    }
+
+    .exam-section-heading span {
+      color: var(--exam-muted);
+      font-family: var(--font-en, Arial, sans-serif);
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+    }
+
+    #subjectsContainer {
+      display: grid;
+      gap: 13px;
+    }
+
+    .exam-subject-card {
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid var(--exam-border);
+      border-radius: var(--exam-radius);
+      background: var(--exam-surface);
+      box-shadow: 0 3px 14px rgba(27, 54, 93, 0.035);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .exam-subject-card:focus-within {
+      border-color: #b8cbe0;
+      box-shadow: 0 4px 18px rgba(27, 54, 93, 0.07);
+    }
+
+    .exam-subject-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--exam-border-light);
+      background: #f8fafc;
+    }
+
+    .exam-subject-title-area,
+    .exam-subject-tools {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .exam-subject-name {
+      color: var(--exam-main);
+      font-size: 0.96rem;
+      font-weight: 700;
+    }
+
+    .exam-credits-pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 22px;
+      padding: 2px 7px;
+      border: 1px solid var(--exam-border-light);
+      border-radius: 3px;
+      background: #ffffff;
+      color: var(--exam-muted);
+      font-size: 0.68rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .exam-status-badge {
+      display: inline-flex;
+      align-items: center;
+      min-height: 25px;
+      padding: 3px 8px;
+      border: 1px solid transparent;
+      border-radius: 3px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+
+    .status-pending {
+      border-color: var(--exam-border-light);
+      background: #f3f5f8;
+      color: #8793a2;
+    }
+
+    .status-high {
+      border-color: #b9d9c8;
+      background: #edf7f1;
+      color: #28734b;
+    }
+
+    .status-good {
+      border-color: #c8d8ed;
+      background: #eff5fc;
+      color: #315f91;
+    }
+
+    .status-mid {
+      border-color: #ead8af;
+      background: #fff8e9;
+      color: #94651d;
+    }
+
+    .status-low {
+      border-color: #e8c6c6;
+      background: #fff1f1;
+      color: #a13f3f;
+    }
+
+    .exam-subject-body {
+      background: #ffffff;
+    }
+
+    .exam-subject-body.is-disabled {
+      display: flex;
+      align-items: center;
+      min-height: 48px;
+      padding: 12px 18px;
+      background: #fafbfc;
+      color: var(--exam-muted);
+      font-size: 0.78rem;
+    }
+
+    .exam-part-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      min-height: 58px;
+      padding: 9px 18px;
+      border-bottom: 1px solid var(--exam-border-light);
+      transition: background 0.15s ease;
+    }
+
+    .exam-part-row:last-child {
+      border-bottom: 0;
+    }
+
+    .exam-part-row:hover {
+      background: #fbfcfe;
+    }
+
+    .exam-part-label {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .exam-part-dot {
+      width: 6px;
+      height: 6px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      background: var(--exam-accent);
+    }
+
+    .exam-part-name {
+      overflow: hidden;
+      color: var(--exam-sub);
+      font-size: 0.84rem;
+      font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .exam-input-group {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex: 0 0 auto;
+    }
+
+    .exam-score-input,
+    .exam-max-input {
+      min-height: 40px;
+      padding: 7px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      background: #ffffff;
+      color: var(--exam-main);
+      font-family: var(--font-en, Arial, sans-serif);
+      font-size: 0.95rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+    }
+
+    .exam-score-input {
+      width: 92px;
+    }
+
+    .exam-score-input::placeholder {
+      color: #aab4c0;
+      font-family: var(--font-jp, sans-serif);
+      font-size: 0.75rem;
+      font-weight: 500;
+    }
+
+    .exam-score-input:focus,
+    .exam-max-input:focus {
+      outline: none;
+      border-color: var(--exam-accent);
+      box-shadow: 0 0 0 3px rgba(43, 108, 176, 0.12);
+    }
+
+    .exam-score-input.is-empty {
+      background: #fbfcfd;
+    }
+
+    .exam-score-input.is-filled {
+      border-color: #b7cce2;
+      background: #f2f7fc;
+      color: var(--exam-blue);
+    }
+
+    .exam-score-input.is-invalid {
+      border-color: #d58a8a;
+      background: #fff4f4;
+      color: #a33d3d;
+    }
+
+    .exam-input-slash {
+      color: var(--exam-muted);
+      font-family: var(--font-en, Arial, sans-serif);
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .exam-max-label {
+      width: 48px;
+      color: var(--exam-muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .exam-max-input {
+      width: 70px;
+      border-color: #d9b56d;
+      background: #fff9eb;
+      color: #805b1a;
+    }
+
+    .exam-mode-switcher {
+      display: inline-flex;
+      flex-wrap: nowrap;
+      gap: 2px;
+      padding: 3px;
+      border: 1px solid var(--exam-border-light);
+      border-radius: 4px;
+      background: #edf1f5;
+    }
+
+    .exam-mode-button {
+      min-height: 27px;
+      padding: 4px 8px;
+      border: 1px solid transparent;
+      border-radius: 3px;
+      background: transparent;
+      color: var(--exam-sub);
+      font-family: var(--font-jp, sans-serif);
+      font-size: 0.68rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .exam-mode-button:hover {
+      color: var(--exam-blue);
+    }
+
+    .exam-mode-button.is-active {
+      border-color: #dfe6ed;
+      background: #ffffff;
+      color: var(--exam-blue);
+      font-weight: 700;
+      box-shadow: 0 1px 3px rgba(30, 41, 59, 0.08);
+    }
+
+    .exam-notes {
+      margin-top: 23px;
+      padding: 15px 17px;
+      border: 1px solid var(--exam-border-light);
+      border-radius: var(--exam-radius);
+      background: #fafbfd;
+      color: var(--exam-muted);
+      font-size: 0.76rem;
+      line-height: 1.75;
+    }
+
+    .exam-notes p + p {
+      margin-top: 5px;
+    }
+
+    .exam-notes strong {
+      color: var(--exam-sub);
+      font-weight: 700;
+    }
+
+    .exam-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(15, 23, 42, 0.52);
+      -webkit-backdrop-filter: blur(3px);
+      backdrop-filter: blur(3px);
+    }
+
+    .exam-modal.is-open {
+      display: flex;
+    }
+
+    .exam-modal-dialog {
+      width: 100%;
+      max-width: 420px;
+      padding: 24px;
+      border: 1px solid var(--exam-border-light);
+      border-radius: var(--exam-radius);
+      background: #ffffff;
+      box-shadow: 0 18px 55px rgba(15, 23, 42, 0.2);
+    }
+
+    .exam-modal-dialog h2 {
+      color: var(--exam-main);
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .exam-modal-dialog p {
+      margin-top: 8px;
+      color: var(--exam-sub);
+      font-size: 0.82rem;
+      line-height: 1.75;
+    }
+
+    .exam-modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 22px;
+    }
+
+    .exam-modal-button {
+      min-height: 39px;
+      padding: 8px 14px;
+      border: 1px solid var(--exam-border);
+      border-radius: 4px;
+      background: #ffffff;
+      color: var(--exam-sub);
+      font-family: var(--font-jp, sans-serif);
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .exam-modal-button:hover {
+      background: #f8fafc;
+    }
+
+    .exam-modal-button-danger {
+      border-color: #ad4444;
+      background: #ad4444;
+      color: #ffffff;
+    }
+
+    .exam-modal-button-danger:hover {
+      border-color: #943737;
+      background: #943737;
+    }
+
+    .exam-toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 110;
+      max-width: min(420px, calc(100vw - 40px));
+      padding: 11px 17px;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 4px;
+      background: #24364b;
+      color: #ffffff;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.2);
+      font-size: 0.8rem;
+      font-weight: 600;
+      opacity: 1;
+      transition: opacity 0.2s ease;
+    }
+
+    .is-hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 680px) {
+      .exam-main {
+        padding: 24px 16px 48px;
+      }
+
+      .exam-heading .section-title-en {
+        font-size: 1.45rem;
+      }
+
+      .exam-dashboard {
+        top: 8px;
+        padding: 10px;
+      }
+
+      .exam-metric-grid {
+        gap: 8px;
+      }
+
+      .exam-metric-card {
+        padding: 12px;
+      }
+
+      .exam-metric-label {
+        font-size: 0.7rem;
+      }
+
+      .exam-metric-tag {
+        padding: 2px 5px;
+        font-size: 0.59rem;
+      }
+
+      .exam-metric-value {
+        font-size: clamp(1.55rem, 6vw, 2rem);
+      }
+
+      .exam-metric-detail {
+        font-size: 0.63rem;
+      }
+
+      .exam-subject-header {
+        padding: 12px 14px;
+      }
+
+      .exam-part-row {
+        min-height: 55px;
+        padding: 8px 14px;
+      }
+
+      .exam-edit-banner {
+        align-items: flex-start;
+        padding: 12px;
+      }
+    }
+
+    @media (max-width: 430px) {
+      .exam-main {
+        padding-right: 12px;
+        padding-left: 12px;
+      }
+
+      .exam-metric-topline {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .exam-progress-area {
+        gap: 8px;
+      }
+
+      .exam-progress-text {
+        font-size: 0.65rem;
+      }
+
+      .exam-subject-header {
+        align-items: flex-start;
+      }
+
+      .exam-subject-tools {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .exam-mode-button {
+        padding-right: 6px;
+        padding-left: 6px;
+        font-size: 0.63rem;
+      }
+
+      .exam-part-row {
+        gap: 8px;
+      }
+
+      .exam-score-input {
+        width: 76px;
+        min-height: 38px;
+        padding-right: 7px;
+        padding-left: 7px;
+      }
+
+      .exam-input-group {
+        gap: 6px;
+      }
+
+      .exam-max-label {
+        width: 42px;
+        font-size: 0.7rem;
+      }
+
+      .exam-edit-banner {
+        flex-direction: column;
+      }
+
+      .exam-done-button {
+        align-self: flex-end;
+      }
+
+      .exam-toast {
+        right: 12px;
+        bottom: 12px;
+        left: 12px;
+        max-width: none;
+        text-align: center;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="/" class="site-logo" aria-label="MAMOUNA ホーム">
+        <span class="site-logo-main">MAMOUNA</span>
+        <span class="site-logo-sub">OFFICIAL WEB SITE</span>
+      </a>
+      <nav class="site-nav" aria-label="メインナビゲーション">
+        <ul>
+          <li><a href="/index.html#profile">PROFILE</a></li>
+          <li><a href="/index.html#movie">MOVIE</a></li>
+          <li><a href="/index.html#articles">ARTICLES</a></li>
+          <li><a href="/index.html#sns">SNS</a></li>
+          <li><a href="/index.html#book">BOOK</a></li>
+          <li><a href="/index.html#contact">CONTACT</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="exam-main">
+    <div class="exam-content">
+      <div class="exam-breadcrumb"><a href="/">HOME</a>　/　TOOLS　/　EXAM SCORE SIMULATOR</div>
+
+      <div class="exam-heading">
+        <h1 class="section-title-en">EXAM SCORE SIMULATOR</h1>
+        <p class="section-title-jp">考査 期待平均点シミュレーター</p>
+        <p class="exam-lead">返却済みの素点を入力すると、100点換算の期待値を自動計算します。<br class="desktop-only">入力データはこのブラウザに保存され、次回アクセス時にも引き継がれます。</p>
+        <div class="exam-page-actions">
+          <button id="toggleMaxEditBtn" type="button" class="exam-action-button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-5m-1.4-9.4a2 2 0 0 1 2.8 2.8L11.8 15H9v-2.8l8.6-8.6Z" />
+            </svg>
+            <span id="toggleMaxEditText">満点変更</span>
+          </button>
+          <button id="openResetModalBtn" type="button" class="exam-action-button exam-action-button-danger">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m19 7-.9 12.1a2 2 0 0 1-2 1.9H7.9a2 2 0 0 1-2-1.9L5 7m5 4v6m4-6v6m1-10V4a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v3M4 7h16" />
+            </svg>
+            クリア
+          </button>
+        </div>
+      </div>
+
+      <section class="exam-dashboard" aria-label="考査結果の集計">
+        <div class="exam-metric-grid">
+          <div class="exam-metric-card exam-metric-card-primary">
+            <div class="exam-metric-topline">
+              <span class="exam-metric-label">単位数加重 期待平均</span>
+              <span class="exam-metric-tag">評定基準</span>
+            </div>
+            <div class="exam-metric-value-row">
+              <span id="weightedAvgDisplay" class="exam-metric-value">--.-</span>
+              <span class="exam-metric-unit">点</span>
+            </div>
+            <div class="exam-metric-detail" id="weightedDetailDisplay">返却単位: 0 / 29 単位</div>
+          </div>
+
+          <div class="exam-metric-card exam-metric-card-secondary">
+            <div class="exam-metric-topline">
+              <span class="exam-metric-label">単純得点率 (100点換算)</span>
+              <span class="exam-metric-tag">素点合計</span>
+            </div>
+            <div class="exam-metric-value-row">
+              <span id="simpleAvgDisplay" class="exam-metric-value">--.-</span>
+              <span class="exam-metric-unit">% (点)</span>
+            </div>
+            <div class="exam-metric-detail" id="simpleDetailDisplay">素点合計: 0 / 0 点</div>
+          </div>
+        </div>
+
+        <div class="exam-progress-area">
+          <div class="exam-progress-track" role="progressbar" aria-label="考査の返却率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div id="progressBar" class="exam-progress-fill" style="width: 0%"></div>
+          </div>
+          <span id="progressText" class="exam-progress-text">返却率 0%</span>
+        </div>
+      </section>
+
+      <div id="maxEditBanner" class="exam-edit-banner is-hidden">
+        <div class="exam-edit-banner-copy">
+          <span class="exam-edit-banner-icon" aria-hidden="true">✏️</span>
+          <span><strong>満点配分の編集モード中：</strong>各テストの満点（右側の数値）を直接変更できます。</span>
+        </div>
+        <button id="doneMaxEditBtn" type="button" class="exam-done-button">完了</button>
+      </div>
+
+      <section aria-labelledby="subjects-heading">
+        <div class="exam-section-heading">
+          <h2 id="subjects-heading">科目ごとの素点入力</h2>
+          <span>SCORE INPUT</span>
+        </div>
+        <div id="subjectsContainer"></div>
+      </section>
+
+      <div class="exam-notes" aria-label="計算について">
+        <p>※ <strong>未入力（空欄）</strong>のテストは「未返却」として分母から除外されます。「0」と入力した場合は0点として計算に含まれます。</p>
+        <p>※ <strong>単位数加重平均</strong>は、複数パートがある科目について「返却済みパートの素点合計 ÷ 返却済みパートの満点合計」でその科目の暫定得点率を出し、単位数を掛けて返却済み総単位数で割っています。</p>
+        <p>※ 入力データはお使いのブラウザに自動保存されます。満点設定や選択科目のパターンは、リセット後も維持されます。</p>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div>© まもうな (@Mamouna_inori) / MAMOUNA OFFICIAL WEB SITE</div>
+  </footer>
+
+  <div id="resetModal" class="exam-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
+    <div class="exam-modal-dialog">
+      <h2 id="resetModalTitle">入力データをリセットしますか？</h2>
+      <p>現在入力されているすべての素点がクリアされます。満点設定や選択科目のパターンは維持されます。</p>
+      <div class="exam-modal-actions">
+        <button id="cancelResetBtn" type="button" class="exam-modal-button">キャンセル</button>
+        <button id="confirmResetBtn" type="button" class="exam-modal-button exam-modal-button-danger">すべてクリアする</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="exam-toast is-hidden" role="status" aria-live="polite"></div>
+
+<script>
+    // =========================================================================
+    // 1. 初期データ定義（ご指定の政治・経済 66/34満点 ＆ 選択科目パターン対応）
+    // =========================================================================
+    const STORAGE_KEY = 'exam_score_calc_v1';
+
+    const DEFAULT_SUBJECTS = [
+      {
+        id: 'ronri_kokugo',
+        name: '論理国語',
+        credits: 2,
+        type: 'standard',
+        parts: [
+          { id: 'ronri_matsui', label: '松井', max: 100, score: '' }
+        ]
+      },
+      {
+        id: 'koten_tankyu',
+        name: '古典探究',
+        credits: 3,
+        type: 'standard',
+        parts: [
+          { id: 'koten_sato', label: '佐藤', max: 70, score: '' },
+          { id: 'koten_murai', label: '村井', max: 30, score: '' }
+        ]
+      },
+      {
+        id: 'bungaku_kokugo',
+        name: '文学国語',
+        credits: 2,
+        type: 'standard',
+        parts: [
+          { id: 'bungaku_nunotani', label: '布谷', max: 50, score: '' },
+          { id: 'bungaku_kitamura', label: '北村', max: 50, score: '' }
+        ]
+      },
+      {
+        id: 'seiji_keizai',
+        name: '政治・経済',
+        credits: 3,
+        type: 'standard',
+        parts: [
+          { id: 'seikei_kawamura', label: '河村', max: 66, score: '' },
+          { id: 'seikei_tezuka', label: '手塚', max: 34, score: '' }
+        ]
+      },
+      {
+        id: 'nihonshi_tankyu',
+        name: '日本史探究',
+        credits: 3,
+        type: 'standard',
+        parts: [
+          { id: 'nihonshi_nakamura', label: '中村', max: 70, score: '' },
+          { id: 'nihonshi_sotooka', label: '外岡', max: 30, score: '' }
+        ]
+      },
+      {
+        id: 'chiri_tankyu',
+        name: '地理探究',
+        credits: 3,
+        type: 'standard',
+        parts: [
+          { id: 'chiri_saito', label: '齊藤', max: 65, score: '' },
+          { id: 'chiri_ishikawa', label: '石川', max: 35, score: '' }
+        ]
+      },
+      {
+        id: 'eigo_comm3',
+        name: '英語コミュニケーションⅢ',
+        credits: 5,
+        type: 'standard',
+        parts: [
+          { id: 'eigo_harashima', label: '原島', max: 40, score: '' },
+          { id: 'eigo_yokosuka', label: '横須賀', max: 20, score: '' },
+          { id: 'eigo_shiobara', label: '塩原', max: 40, score: '' }
+        ]
+      },
+      {
+        id: 'ronri_hyogen2',
+        name: '論理・表現Ⅱ',
+        credits: 2,
+        type: 'standard',
+        parts: [
+          { id: 'ronhyo_yokosuka', label: '横須賀', max: 100, score: '' }
+        ]
+      },
+      {
+        id: 'kentei_enshu2',
+        name: '検定演習Ⅱ',
+        credits: 2,
+        type: 'standard',
+        parts: [
+          { id: 'kentei_kamikubo', label: '上久保', max: 100, score: '' }
+        ]
+      },
+      {
+        id: 'bunkei_sentaku1',
+        name: '文系選択Ⅰ類',
+        credits: 2,
+        type: 'elective1',
+        mode: '50x2', // 'none' | '100x1' | '50x2'
+        scoresByMode: {
+          '100x1': [''],
+          '50x2': ['', '']
+        },
+        maxByMode: {
+          '100x1': [100],
+          '50x2': [50, 50]
+        }
+      },
+      {
+        id: 'bunkei_sentaku2',
+        name: '文系選択Ⅱ類',
+        credits: 2,
+        type: 'elective2',
+        mode: '100x1', // 'none' | '100x1'
+        scoresByMode: {
+          '100x1': ['']
+        },
+        maxByMode: {
+          '100x1': [100]
+        }
+      }
+    ];
+
+    // アプリケーション状態
+    let state = {
+      subjects: JSON.parse(JSON.stringify(DEFAULT_SUBJECTS)),
+      isMaxEditMode: false
+    };
+
+    // =========================================================================
+    // 2. ローカルストレージ永続化（エラーハンドリング付き）
+    // =========================================================================
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (!saved) return;
+        const parsed = JSON.parse(saved);
+        if (parsed && Array.isArray(parsed.subjects)) {
+          // デフォルト構造とマージして安全に復元
+          state.subjects = DEFAULT_SUBJECTS.map(defSub => {
+            const found = parsed.subjects.find(s => s.id === defSub.id);
+            if (!found) return defSub;
+            if (defSub.type === 'standard') {
+              return {
+                ...defSub,
+                parts: defSub.parts.map(defPart => {
+                  const foundPart = found.parts?.find(p => p.id === defPart.id);
+                  return foundPart ? { ...defPart, max: foundPart.max ?? defPart.max, score: foundPart.score ?? '' } : defPart;
+                })
+              };
+            } else {
+              return {
+                ...defSub,
+                mode: found.mode || defSub.mode,
+                scoresByMode: { ...defSub.scoresByMode, ...(found.scoresByMode || {}) },
+                maxByMode: { ...defSub.maxByMode, ...(found.maxByMode || {}) }
+              };
+            }
+          });
+        }
+      } catch (e) {
+        console.warn('保存データの読み込みに失敗しました:', e);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          subjects: state.subjects
+        }));
+      } catch (e) {
+        console.warn('データの保存に失敗しました:', e);
+      }
+    }
+
+    // =========================================================================
+    // 3. 選択科目の有効パート取得ヘルパー
+    // =========================================================================
+    function getActiveParts(subject) {
+      if (subject.type === 'standard') {
+        return subject.parts;
+      }
+      if (subject.mode === 'none') {
+        return [];
+      }
+      if (subject.mode === '100x1') {
+        return [
+          {
+            id: `${subject.id}_100_0`,
+            label: '100点満点',
+            max: subject.maxByMode['100x1'][0],
+            score: subject.scoresByMode['100x1'][0],
+            modeKey: '100x1',
+            index: 0
+          }
+        ];
+      }
+      if (subject.mode === '50x2') {
+        return [
+          {
+            id: `${subject.id}_50_0`,
+            label: 'パート①',
+            max: subject.maxByMode['50x2'][0],
+            score: subject.scoresByMode['50x2'][0],
+            modeKey: '50x2',
+            index: 0
+          },
+          {
+            id: `${subject.id}_50_1`,
+            label: 'パート②',
+            max: subject.maxByMode['50x2'][1],
+            score: subject.scoresByMode['50x2'][1],
+            modeKey: '50x2',
+            index: 1
+          }
+        ];
+      }
+      return [];
+    }
+
+    // =========================================================================
+    // 4. コア計算ロジック（単純得点率 ＆ 単位数加重平均）
+    // =========================================================================
+    function calculateMetrics() {
+      let totalEarnedRaw = 0;       // 返却済み素点合計
+      let totalReturnedMax = 0;     // 返却済み満点合計
+      let totalAllPossibleMax = 0;  // 試験あり全科目の満点合計
+
+      let weightedPointsSum = 0;    // 各科目の(100点換算率 × 単位数)の合計
+      let returnedCredits = 0;      // 1パートでも返却済みの科目の合計単位数
+      let totalActiveCredits = 0;   // 「試験なし」を除いた有効総単位数
+
+      const subjectStats = {};
+
+      state.subjects.forEach(sub => {
+        const activeParts = getActiveParts(sub);
+        // 「試験なし」の選択科目は総単位数・総満点から除外
+        if (activeParts.length === 0) {
+          subjectStats[sub.id] = { isDisabled: true };
+          return;
+        }
+
+        totalActiveCredits += sub.credits;
+
+        let subEarned = 0;
+        let subReturnedMax = 0;
+        let subAllMax = 0;
+        let hasAnyReturned = false;
+
+        activeParts.forEach(part => {
+          const maxVal = Number(part.max) || 0;
+          subAllMax += maxVal;
+          totalAllPossibleMax += maxVal;
+
+          // 空欄以外は返却済みとしてカウント（0点も含む）
+          if (part.score !== '' && part.score !== null && !isNaN(Number(part.score))) {
+            const scoreVal = Number(part.score);
+            subEarned += scoreVal;
+            subReturnedMax += maxVal;
+            hasAnyReturned = true;
+          }
+        });
+
+        totalEarnedRaw += subEarned;
+        totalReturnedMax += subReturnedMax;
+
+        let subRate = null;
+        if (hasAnyReturned && subReturnedMax > 0) {
+          subRate = (subEarned / subReturnedMax) * 100;
+          weightedPointsSum += subRate * sub.credits;
+          returnedCredits += sub.credits;
+        }
+
+        subjectStats[sub.id] = {
+          isDisabled: false,
+          subEarned,
+          subReturnedMax,
+          subAllMax,
+          hasAnyReturned,
+          subRate,
+          isComplete: subReturnedMax === subAllMax && subAllMax > 0
+        };
+      });
+
+      const simpleAvg = totalReturnedMax > 0 ? (totalEarnedRaw / totalReturnedMax) * 100 : null;
+      const weightedAvg = returnedCredits > 0 ? (weightedPointsSum / returnedCredits) : null;
+      const progressPct = totalAllPossibleMax > 0 ? Math.round((totalReturnedMax / totalAllPossibleMax) * 100) : 0;
+
+      return {
+        totalEarnedRaw,
+        totalReturnedMax,
+        totalAllPossibleMax,
+        weightedPointsSum,
+        returnedCredits,
+        totalActiveCredits,
+        simpleAvg,
+        weightedAvg,
+        progressPct,
+        subjectStats
+      };
+    }
+
+    // =========================================================================
+    // 5. UIレンダリング ＆ リアルタイム更新
+    // =========================================================================
+    function renderSubjects() {
+      const container = document.getElementById('subjectsContainer');
+      container.innerHTML = '';
+
+      state.subjects.forEach(sub => {
+        const card = document.createElement('div');
+        card.className = 'exam-subject-card';
+        card.dataset.subjectId = sub.id;
+
+        // カードヘッダー
+        const header = document.createElement('div');
+        header.className = 'exam-subject-header';
+
+        const titleArea = document.createElement('div');
+        titleArea.className = 'exam-subject-title-area';
+        titleArea.innerHTML = `
+          <span class="exam-subject-name">${sub.name}</span>
+          <span class="exam-credits-pill">${sub.credits}単位</span>
+        `;
+
+        const rightArea = document.createElement('div');
+        rightArea.className = 'exam-subject-tools';
+
+        // 選択科目の場合はモード切替ピルボタンを表示
+        if (sub.type === 'elective1') {
+          rightArea.appendChild(createModeSwitcher(sub, [
+            { value: 'none', label: '入力欄なし' },
+            { value: '100x1', label: '100満点' },
+            { value: '50x2', label: '50満点×2' }
+          ]));
+        } else if (sub.type === 'elective2') {
+          rightArea.appendChild(createModeSwitcher(sub, [
+            { value: 'none', label: '入力欄なし' },
+            { value: '100x1', label: '100満点' }
+          ]));
+        }
+
+        // 科目ごとの暫定得点率バッジ
+        const badge = document.createElement('span');
+        badge.id = `badge_${sub.id}`;
+        badge.className = 'exam-status-badge status-pending';
+        badge.textContent = '未返却';
+        rightArea.appendChild(badge);
+
+        header.appendChild(titleArea);
+        header.appendChild(rightArea);
+        card.appendChild(header);
+
+        // カードボディ（入力欄）
+        const activeParts = getActiveParts(sub);
+        const body = document.createElement('div');
+
+        if (activeParts.length === 0) {
+          body.className = 'exam-subject-body is-disabled';
+          body.innerHTML = `<span>試験なし（総単位数・満点の計算から除外されます）</span>`;
+        } else {
+          body.className = 'exam-subject-body';
+          activeParts.forEach(part => {
+            const row = document.createElement('div');
+            row.className = 'exam-part-row';
+
+            // 左側：担当名・パート名
+            const labelEl = document.createElement('div');
+            labelEl.className = 'exam-part-label';
+            labelEl.innerHTML = `
+              <span class="exam-part-dot" aria-hidden="true"></span>
+              <span class="exam-part-name">${part.label}</span>
+            `;
+
+            // 右側：素点入力 ＋ 満点表示（または満点編集）
+            const inputGroup = document.createElement('div');
+            inputGroup.className = 'exam-input-group';
+
+            const scoreInput = document.createElement('input');
+            scoreInput.type = 'number';
+            scoreInput.inputMode = 'decimal';
+            scoreInput.step = 'any';
+            scoreInput.min = '0';
+            scoreInput.max = String(part.max);
+            scoreInput.placeholder = '素点';
+            scoreInput.value = part.score;
+            scoreInput.dataset.partInput = 'true';
+            scoreInput.className = getScoreInputClass(part.score, part.max);
+
+            scoreInput.addEventListener('input', (e) => {
+              const rawVal = e.target.value;
+              updateScoreValue(sub, part, rawVal);
+              e.target.className = getScoreInputClass(rawVal, part.max);
+              updateDashboard();
+            });
+
+            // Enterキーで次の素点入力欄へスムーズに移動
+            scoreInput.addEventListener('keydown', (e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                const allInputs = Array.from(document.querySelectorAll('input[data-part-input="true"]'));
+                const idx = allInputs.indexOf(e.target);
+                if (idx >= 0 && idx < allInputs.length - 1) {
+                  allInputs[idx + 1].focus();
+                  allInputs[idx + 1].select();
+                }
+              }
+            });
+
+            const slash = document.createElement('span');
+            slash.className = 'exam-input-slash';
+            slash.textContent = '/';
+
+            inputGroup.appendChild(scoreInput);
+            inputGroup.appendChild(slash);
+
+            if (state.isMaxEditMode) {
+              const maxInput = document.createElement('input');
+              maxInput.type = 'number';
+              maxInput.inputMode = 'numeric';
+              maxInput.min = '1';
+              maxInput.value = part.max;
+              maxInput.className = 'exam-max-input';
+              maxInput.addEventListener('input', (e) => {
+                const newMax = Math.max(1, Number(e.target.value) || 1);
+                updateMaxValue(sub, part, newMax);
+                scoreInput.max = String(newMax);
+                scoreInput.className = getScoreInputClass(scoreInput.value, newMax);
+                updateDashboard();
+              });
+              inputGroup.appendChild(maxInput);
+            } else {
+              const maxLabel = document.createElement('span');
+              maxLabel.className = 'exam-max-label';
+              maxLabel.textContent = `${part.max}点`;
+              inputGroup.appendChild(maxLabel);
+            }
+
+            row.appendChild(labelEl);
+            row.appendChild(inputGroup);
+            body.appendChild(row);
+          });
+        }
+
+        card.appendChild(body);
+        container.appendChild(card);
+      });
+
+      updateDashboard();
+    }
+
+    function createModeSwitcher(subject, options) {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'exam-mode-switcher';
+
+      options.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isActive = subject.mode === opt.value;
+        btn.className = isActive
+          ? 'exam-mode-button is-active'
+          : 'exam-mode-button';
+        btn.textContent = opt.label;
+        btn.addEventListener('click', () => {
+          subject.mode = opt.value;
+          saveState();
+          renderSubjects();
+        });
+        wrapper.appendChild(btn);
+      });
+
+      return wrapper;
+    }
+
+    function getScoreInputClass(scoreStr, maxVal) {
+      const base = 'exam-score-input';
+      if (scoreStr === '' || scoreStr === null) {
+        return base + ' is-empty';
+      }
+      const num = Number(scoreStr);
+      if (isNaN(num) || num < 0 || num > Number(maxVal)) {
+        return base + ' is-invalid';
+      }
+      return base + ' is-filled';
+    }
+
+    function updateScoreValue(subject, part, val) {
+      if (subject.type === 'standard') {
+        const targetPart = subject.parts.find(p => p.id === part.id);
+        if (targetPart) targetPart.score = val;
+      } else {
+        subject.scoresByMode[part.modeKey][part.index] = val;
+      }
+      saveState();
+    }
+
+    function updateMaxValue(subject, part, newMax) {
+      if (subject.type === 'standard') {
+        const targetPart = subject.parts.find(p => p.id === part.id);
+        if (targetPart) targetPart.max = newMax;
+      } else {
+        subject.maxByMode[part.modeKey][part.index] = newMax;
+      }
+      saveState();
+    }
+
+    // ダッシュボードと科目バッジの数値を更新
+    function updateDashboard() {
+      const m = calculateMetrics();
+
+      const weightedEl = document.getElementById('weightedAvgDisplay');
+      const weightedDetailEl = document.getElementById('weightedDetailDisplay');
+      const simpleEl = document.getElementById('simpleAvgDisplay');
+      const simpleDetailEl = document.getElementById('simpleDetailDisplay');
+      const progressBar = document.getElementById('progressBar');
+      const progressText = document.getElementById('progressText');
+
+      if (m.weightedAvg !== null) {
+        weightedEl.textContent = m.weightedAvg.toFixed(2);
+      } else {
+        weightedEl.textContent = '--.-';
+      }
+      weightedDetailEl.textContent = `返却単位: ${m.returnedCredits} / ${m.totalActiveCredits} 単位`;
+
+      if (m.simpleAvg !== null) {
+        simpleEl.textContent = m.simpleAvg.toFixed(2);
+      } else {
+        simpleEl.textContent = '--.-';
+      }
+      simpleDetailEl.textContent = `素点合計: ${m.totalEarnedRaw} / ${m.totalReturnedMax} 点`;
+
+      progressBar.style.width = `${m.progressPct}%`;
+      progressBar.parentElement.setAttribute('aria-valuenow', String(m.progressPct));
+      progressText.textContent = `返却率 ${m.progressPct}% (${m.totalReturnedMax}/${m.totalAllPossibleMax}点)`;
+
+      // 各科目カードの暫定得点率バッジを更新
+      state.subjects.forEach(sub => {
+        const badge = document.getElementById(`badge_${sub.id}`);
+        if (!badge) return;
+        const stat = m.subjectStats[sub.id];
+        if (!stat || stat.isDisabled) {
+          badge.className = 'is-hidden';
+          return;
+        }
+        badge.classList.remove('is-hidden');
+        if (!stat.hasAnyReturned) {
+          badge.className = 'exam-status-badge status-pending';
+          badge.textContent = '未返却';
+        } else {
+          const rateStr = stat.subRate.toFixed(1);
+          const colorClass = stat.subRate >= 80
+            ? 'status-high'
+            : stat.subRate >= 70
+              ? 'status-good'
+              : stat.subRate >= 60
+                ? 'status-mid'
+                : 'status-low';
+          badge.className = `exam-status-badge ${colorClass}`;
+          badge.textContent = stat.isComplete
+            ? `確定 ${stat.subEarned}/${stat.subAllMax} (${rateStr}%)`
+            : `暫定 ${stat.subEarned}/${stat.subReturnedMax} (${rateStr}%)`;
+        }
+      });
+    }
+
+    // =========================================================================
+    // 6. イベントリスナー設定
+    // =========================================================================
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.remove('is-hidden');
+      setTimeout(() => {
+        toast.classList.add('is-hidden');
+      }, 2200);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      renderSubjects();
+
+      // 満点変更モードトグル
+      const toggleMaxBtn = document.getElementById('toggleMaxEditBtn');
+      const doneMaxBtn = document.getElementById('doneMaxEditBtn');
+      const maxEditBanner = document.getElementById('maxEditBanner');
+      const toggleMaxText = document.getElementById('toggleMaxEditText');
+
+      function setMaxEditMode(active) {
+        state.isMaxEditMode = active;
+        if (active) {
+          maxEditBanner.classList.remove('is-hidden');
+          toggleMaxBtn.classList.add('is-editing');
+          toggleMaxText.textContent = '編集中';
+        } else {
+          maxEditBanner.classList.add('is-hidden');
+          toggleMaxBtn.classList.remove('is-editing');
+          toggleMaxText.textContent = '満点変更';
+        }
+        renderSubjects();
+      }
+
+      toggleMaxBtn.addEventListener('click', () => setMaxEditMode(!state.isMaxEditMode));
+      doneMaxBtn.addEventListener('click', () => setMaxEditMode(false));
+
+      // リセットモーダル制御
+      const resetModal = document.getElementById('resetModal');
+      document.getElementById('openResetModalBtn').addEventListener('click', () => {
+        resetModal.classList.remove('is-hidden');
+        resetModal.classList.add('is-open');
+      });
+      document.getElementById('cancelResetBtn').addEventListener('click', () => {
+        resetModal.classList.add('is-hidden');
+        resetModal.classList.remove('is-open');
+      });
+      document.getElementById('confirmResetBtn').addEventListener('click', () => {
+        state.subjects.forEach(sub => {
+          if (sub.type === 'standard') {
+            sub.parts.forEach(p => { p.score = ''; });
+          } else {
+            Object.keys(sub.scoresByMode).forEach(k => {
+              sub.scoresByMode[k] = sub.scoresByMode[k].map(() => '');
+            });
+          }
+        });
+        saveState();
+        renderSubjects();
+        resetModal.classList.add('is-hidden');
+        resetModal.classList.remove('is-open');
+        showToast('すべての素点をクリアしました');
+      });
+    });
+  </script>
+</body>
+</html>
